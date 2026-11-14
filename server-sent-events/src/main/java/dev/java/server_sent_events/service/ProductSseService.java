@@ -6,10 +6,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 public interface ProductSseService {
 
-    SseEmitter subscribe();
     void handleProductCreated(ProductCreatedEvent event);
     void handleProductDeleted(ProductDeletedEvent event);
-    void replayEvents(String lastEventId);
+    SseEmitter stream(String lastEventId);
     void sendHeartbeat();
 
 }

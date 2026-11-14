@@ -2,6 +2,9 @@ const productList = document.getElementById('product-list');
 const productForm = document.getElementById('product-form');
 const statusSpan = document.getElementById('status');
 let eventSource = null;
+let lastEventId = null;
+let retries = 0;
+const MAX_RETRIES = 5;
 
 function renderProduct(product, isNew = false) {
     const li = document.createElement('li');
@@ -84,59 +87,46 @@ async function deleteProduct(id) {
 }
 
 function startSseStream() {
+    const url = lastEventId
+        ? `/api/v1/products/stream?lastEventId=${lastEventId}`
+        : '/api/v1/products/stream';
 
-    if (eventSource) {
-        eventSource.close();
-    }
-
-    let retries = 0;
-    const MAX_RETRIES = 5;
-
-    eventSource = new EventSource('/api/v1/products/stream');
+    eventSource = new EventSource(url);
 
     eventSource.onopen = () => {
+        retries = 0;
         statusSpan.textContent = 'Conectado (Live)';
         statusSpan.className = 'status online';
-
-        retries = 0
     };
-
-    defineEvents();
 
     eventSource.onerror = () => {
-
-        if(retries < MAX_RETRIES) {
-            const delay = Math.min(1000 * 2 ** retries, 30000);
-            retries++
-
-            eventSource.close();
-
-            setTimeout(() => {
-                eventSource = new EventSource('/api/v1/products/stream');
-                defineEvents();
-            }, delay);
-        }
-
         statusSpan.textContent = 'Reconectando...';
         statusSpan.className = 'status offline';
-    };
-}
 
-function defineEvents() {
+        if (eventSource.readyState !== EventSource.CLOSED) return;
+
+        if (retries >= MAX_RETRIES) {
+            statusSpan.textContent = 'Desconectado';
+            return;
+        }
+
+        const delay = Math.min(1000 * 2 ** retries, 30000) + Math.random() * 1000;
+        retries++;
+        setTimeout(startSseStream, delay);
+    };
 
     eventSource.addEventListener('product-created', (event) => {
-        const newProduct = JSON.parse(event.data);
-        renderProduct(newProduct, true);
+        lastEventId = event.lastEventId;
+        const product = JSON.parse(event.data);
+        if (!document.querySelector(`[data-id="${product.id}"]`)) {
+            renderProduct(product, true);
+        }
     });
 
     eventSource.addEventListener('product-deleted', (event) => {
-        const deletedId = JSON.parse(event.data);
-        const element = document.querySelector(`[data-id="${deletedId}"]`);
-        if (element) {
-            element.remove();
-        }
+        lastEventId = event.lastEventId;
+        document.querySelector(`[data-id="${JSON.parse(event.data)}"]`)?.remove();
     });
-
 }
 
 window.addEventListener('beforeunload', () => {

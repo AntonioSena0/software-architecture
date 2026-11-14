@@ -47,10 +47,11 @@ public class ProductControllerImpl implements ProductController {
 
     @Override
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@RequestHeader(value = "Last-Event-Id", required = false) String lastEventId) {
-        SseEmitter emitter =  sseService.subscribe();
-        sseService.replayEvents(lastEventId);
-        return emitter;
+    public SseEmitter stream(
+            @RequestHeader(value = "Last-Event-Id", required = false) String lastEventId,
+            @RequestParam(value = "lastEventId", required = false) String param
+    ) {
+        return sseService.stream(lastEventId != null ? lastEventId : param);
     }
 
 }

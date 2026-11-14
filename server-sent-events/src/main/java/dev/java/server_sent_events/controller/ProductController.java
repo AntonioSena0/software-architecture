@@ -12,6 +12,6 @@ public interface ProductController {
     ResponseEntity<Page<ProductResponse>> findAll(Pageable pageable);
     ResponseEntity<ProductResponse> create(ProductRequest request);
     ResponseEntity<Void> delete(Long id);
-    SseEmitter stream(String lastEventId);
+    SseEmitter stream(String lastEventId, String param);
 
 }
