@@ -1,9 +1,9 @@
 package dev.java.clean_architecture.application.features.product;
 
+import dev.java.clean_architecture.application.command.PageQueryCommand;
+import dev.java.clean_architecture.application.command.PageResultCommand;
 import dev.java.clean_architecture.application.interfaces.ProductRepositoryPort;
 import dev.java.clean_architecture.domain.entity.ProductModel;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 public class FindAllProductsUseCaseImpl implements FindAllProductsUseCase{
 
@@ -14,8 +14,8 @@ public class FindAllProductsUseCaseImpl implements FindAllProductsUseCase{
     }
 
     @Override
-    public Page<ProductModel> execute(Pageable pageable) {
-        return productRepositoryPort.findAll(pageable);
+    public PageResultCommand<ProductModel> execute(PageQueryCommand query) {
+        return productRepositoryPort.findAll(query);
     }
 
 }
