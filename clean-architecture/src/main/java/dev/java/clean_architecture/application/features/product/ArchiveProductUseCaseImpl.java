@@ -23,10 +23,6 @@ public class ArchiveProductUseCaseImpl implements ArchiveProductUseCase{
         ProductModel product = productRepositoryPort.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Produto não encontrado"));
 
-        if(product.getStatus() == ProductStatus.ARCHIVED) {
-            throw new BusinessRuleException("O produto já está arquivado");
-        }
-
         product.archive();
 
         productRepositoryPort.save(product);

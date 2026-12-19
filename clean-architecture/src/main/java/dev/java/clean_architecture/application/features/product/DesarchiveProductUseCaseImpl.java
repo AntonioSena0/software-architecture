@@ -23,11 +23,7 @@ public class DesarchiveProductUseCaseImpl implements DesarchiveProductUseCase {
         ProductModel product = productRepositoryPort.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Produto não encontrado"));
 
-        if(product.getStatus() == ProductStatus.ACTIVE || product.getStatus() == ProductStatus.INACTIVE) {
-            throw new BusinessRuleException("O produto já está desarquivado");
-        }
-
-        product.desarchive(product.getStock());
+        product.desarchive();
 
         productRepositoryPort.save(product);
 
