@@ -3,10 +3,14 @@ package dev.java.hexagonal_architecture.product.adapters.outbound.persistence.re
 import dev.java.hexagonal_architecture.product.adapters.outbound.persistence.mapper.ProductPersistenceMapper;
 import dev.java.hexagonal_architecture.product.domain.model.ProductModel;
 import dev.java.hexagonal_architecture.product.domain.valueobject.ProductId;
+import dev.java.hexagonal_architecture.product.ports.inbound.command.PageQueryCommand;
+import dev.java.hexagonal_architecture.product.ports.inbound.command.PageResultCommand;
 import dev.java.hexagonal_architecture.product.ports.outbound.ProductRepositoryPort;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,9 +23,25 @@ public class ProductRepositoryAdapter implements ProductRepositoryPort {
     private final SpringDataProductRepository productRepository;
 
     @Override
-    public Page<ProductModel> findAll(Pageable pageable) {
-        return productRepository.findAll(pageable)
-                .map(ProductPersistenceMapper::toDomain);
+    public PageResultCommand<ProductModel> findAll(PageQueryCommand query) {
+
+        Sort sort = query.sortBy() == null
+                ? Sort.unsorted()
+                : Sort.by(query.ascending() ? Sort.Direction.ASC : Sort.Direction.DESC, query.sortBy());
+
+        Pageable pageable = PageRequest.of(query.page(), query.size(), sort);
+
+        Page<ProductModel> page = productRepository.findAll(pageable)
+                                    .map(ProductPersistenceMapper::toDomain);
+
+        return new PageResultCommand<>(
+                page.getContent(),
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages()
+        );
+
     }
 
     @Override

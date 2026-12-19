@@ -1,6 +1,8 @@
 package dev.java.hexagonal_architecture.product.application.service;
 
 import dev.java.hexagonal_architecture.product.domain.model.ProductModel;
+import dev.java.hexagonal_architecture.product.ports.inbound.command.PageQueryCommand;
+import dev.java.hexagonal_architecture.product.ports.inbound.command.PageResultCommand;
 import dev.java.hexagonal_architecture.product.ports.outbound.ProductRepositoryPort;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -10,9 +12,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
@@ -31,7 +30,7 @@ public class FindAllUseCaseTest {
     @DisplayName("Deve retornar uma página de produtos com sucesso")
     void shouldReturnPagedProductsSuccessfully() {
 
-        Pageable pageable = PageRequest.of(0, 10);
+        PageQueryCommand query = new PageQueryCommand(0, 10, "id", true);
 
         ProductModel productModel = ProductModel.createNew(
                 "Teclado",
@@ -40,17 +39,17 @@ public class FindAllUseCaseTest {
                 20
         );
 
-        Page<ProductModel> productPage = new PageImpl<>(List.of(productModel), pageable, 1);
+        PageResultCommand<ProductModel> productPage = new PageResultCommand<>(List.of(productModel), query.page(), query.size(), 1, 1);
 
-        Mockito.when(productRepositoryPort.findAll(Mockito.any(Pageable.class))).thenReturn(productPage);
+        Mockito.when(productRepositoryPort.findAll(query)).thenReturn(productPage);
 
-        Page<ProductModel> result = findAllProductsUseCase.execute(pageable);
+        PageResultCommand<ProductModel> result = findAllProductsUseCase.execute(query);
 
         Assertions.assertNotNull(result);
-        Assertions.assertEquals(1, result.getTotalElements());
-        Assertions.assertEquals("teclado", result.getContent().getFirst().getName().value());
+        Assertions.assertEquals(1, result.totalElements());
+        Assertions.assertEquals("teclado", result.content().getFirst().getName().value());
 
-        Mockito.verify(productRepositoryPort, Mockito.times(1)).findAll(Mockito.any(Pageable.class));
+        Mockito.verify(productRepositoryPort, Mockito.times(1)).findAll(query);
 
     }
 

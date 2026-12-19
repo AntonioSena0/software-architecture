@@ -2,14 +2,14 @@ package dev.java.hexagonal_architecture.product.ports.outbound;
 
 import dev.java.hexagonal_architecture.product.domain.model.ProductModel;
 import dev.java.hexagonal_architecture.product.domain.valueobject.ProductId;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import dev.java.hexagonal_architecture.product.ports.inbound.command.PageQueryCommand;
+import dev.java.hexagonal_architecture.product.ports.inbound.command.PageResultCommand;
 
 import java.util.Optional;
 
 public interface ProductRepositoryPort {
 
-    Page<ProductModel> findAll(Pageable pageable);
+    PageResultCommand<ProductModel> findAll(PageQueryCommand query);
     Optional<ProductModel> findById(ProductId id);
     boolean existsByName(String name);
     boolean existsByNameAndIdNot(String name, ProductId id);
