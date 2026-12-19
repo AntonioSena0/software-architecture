@@ -2,8 +2,11 @@ package dev.java.modular_monolith.order.listener;
 
 import dev.java.modular_monolith.order.OrderCreatedEvent;
 import dev.java.modular_monolith.order.OrderStatus;
-import dev.java.modular_monolith.product.ProductManager;
+import dev.java.modular_monolith.order.internal.entity.Order;
 import dev.java.modular_monolith.order.internal.listener.ProductStockEventListener;
+import dev.java.modular_monolith.order.internal.repository.OrderRepository;
+import dev.java.modular_monolith.product.ProductManager;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 public class ProductStockEventListenerTest {
@@ -21,46 +26,81 @@ public class ProductStockEventListenerTest {
     @Mock
     private ProductManager productManager;
 
+    @Mock
+    private OrderRepository orderRepository;
+
     @InjectMocks
     private ProductStockEventListener listener;
 
-    @Test
-    @DisplayName("Deve diminuir estoque do produto quando OrderCreatedEvent for recebido")
-    void shouldDecreaseProductStockWhenOrderCreatedEventIsReceived() {
-        Long orderId = 1L;
-        Long productId = 10L;
-        Integer quantity = 5;
-        OrderCreatedEvent event = new OrderCreatedEvent(orderId, productId, quantity, new BigDecimal("499.95"), OrderStatus.CREATED, LocalDateTime.now(), LocalDateTime.now());
+    private Order pendingOrder(Long id, Long productId, Integer quantity) {
+        return Order.builder()
+                .id(id)
+                .productId(productId)
+                .quantity(quantity)
+                .totalAmount(new BigDecimal("100.00"))
+                .status(OrderStatus.PENDING)
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+    }
 
-        listener.onOrderCreated(event);
-
-        Mockito.verify(productManager, Mockito.times(1)).decreaseStock(productId, quantity);
+    private OrderCreatedEvent eventFor(Order order) {
+        return new OrderCreatedEvent(order.getId(), order.getProductId(), order.getQuantity(),
+                order.getTotalAmount(), order.getStatus(), order.getCreatedAt(), order.getUpdatedAt());
     }
 
     @Test
-    @DisplayName("Deve diminuir estoque com quantidade correta quando evento tiver quantidade diferente de um")
-    void shouldDecreaseStockWithCorrectQuantityWhenEventHasQuantityDifferentFromOne() {
-        Long orderId = 2L;
-        Long productId = 20L;
-        Integer quantity = 10;
-        OrderCreatedEvent event = new OrderCreatedEvent(orderId, productId, quantity, new BigDecimal("999.90"), OrderStatus.CREATED, LocalDateTime.now(), LocalDateTime.now());
+    @DisplayName("Deve confirmar o pedido quando o estoque for reservado")
+    void shouldConfirmOrderWhenStockIsReserved() {
+        Order order = pendingOrder(1L, 10L, 5);
 
-        listener.onOrderCreated(event);
+        Mockito.when(productManager.reserveStock(10L, 5)).thenReturn(true);
+        Mockito.when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
 
-        Mockito.verify(productManager, Mockito.times(1)).decreaseStock(productId, quantity);
+        listener.onOrderCreated(eventFor(order));
+
+        Assertions.assertEquals(OrderStatus.COMPLETED, order.getStatus());
+        Mockito.verify(orderRepository, Mockito.times(1)).save(order);
     }
 
     @Test
-    @DisplayName("Deve chamar decreaseStock com produto correto quando evento tiver produto especifico")
-    void shouldCallDecreaseStockWithCorrectProductWhenEventHasSpecificProduct() {
-        Long orderId = 3L;
-        Long productId = 30L;
-        Integer quantity = 2;
-        OrderCreatedEvent event = new OrderCreatedEvent(orderId, productId, quantity, new BigDecimal("199.98"), OrderStatus.CREATED, LocalDateTime.now(), LocalDateTime.now());
+    @DisplayName("Deve cancelar e salvar o pedido, sem lançar exceção, quando não houver estoque")
+    void shouldCancelAndSaveOrderWithoutThrowingWhenStockIsInsufficient() {
+        Order order = pendingOrder(2L, 20L, 10);
 
-        listener.onOrderCreated(event);
+        Mockito.when(productManager.reserveStock(20L, 10)).thenReturn(false);
+        Mockito.when(orderRepository.findById(2L)).thenReturn(Optional.of(order));
 
-        Mockito.verify(productManager, Mockito.times(1)).decreaseStock(productId, quantity);
-        Mockito.verify(productManager, Mockito.never()).decreaseStock(Mockito.eq(999L), Mockito.anyInt());
+        Assertions.assertDoesNotThrow(() -> listener.onOrderCreated(eventFor(order)));
+
+        Assertions.assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        Mockito.verify(orderRepository, Mockito.times(1)).save(order);
+    }
+
+    @Test
+    @DisplayName("Deve reservar o estoque com o produto e a quantidade do evento")
+    void shouldReserveStockWithProductAndQuantityFromEvent() {
+        Order order = pendingOrder(3L, 30L, 2);
+
+        Mockito.when(productManager.reserveStock(30L, 2)).thenReturn(true);
+        Mockito.when(orderRepository.findById(3L)).thenReturn(Optional.of(order));
+
+        listener.onOrderCreated(eventFor(order));
+
+        Mockito.verify(productManager, Mockito.times(1)).reserveStock(30L, 2);
+        Mockito.verify(productManager, Mockito.never()).reserveStock(Mockito.eq(999L), Mockito.anyInt());
+    }
+
+    @Test
+    @DisplayName("Não deve salvar nada quando o pedido do evento não existir")
+    void shouldNotSaveAnythingWhenOrderDoesNotExist() {
+        Order order = pendingOrder(4L, 40L, 1);
+
+        Mockito.when(productManager.reserveStock(40L, 1)).thenReturn(true);
+        Mockito.when(orderRepository.findById(4L)).thenReturn(Optional.empty());
+
+        Assertions.assertThrows(NoSuchElementException.class, () -> listener.onOrderCreated(eventFor(order)));
+
+        Mockito.verify(orderRepository, Mockito.never()).save(Mockito.any(Order.class));
     }
 }

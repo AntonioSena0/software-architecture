@@ -46,4 +46,12 @@ public class Order {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    public void confirm(){
+        this.status = OrderStatus.COMPLETED;
+    }
+
+    public void cancel(){
+        this.status = OrderStatus.CANCELLED;
+    }
+
 }

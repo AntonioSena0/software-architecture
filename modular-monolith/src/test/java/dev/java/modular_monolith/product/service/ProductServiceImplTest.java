@@ -565,77 +565,90 @@ public class ProductServiceImplTest {
         Assertions.assertThrows(ProductNotFoundException.class, () -> productService.getProductPrice(productId));
     }
 
-    @Test
-    @DisplayName("Deve diminuir estoque do produto quando quantidade for valida")
-    void shouldDecreaseProductStockWhenQuantityIsValid() {
-        Long productId = 1L;
-
-        Product product = Product
+    private Product productWith(Long id, int stock, ProductStatus status) {
+        return Product
                 .builder()
-                .id(productId)
+                .id(id)
                 .name("smartphone")
                 .price(new BigDecimal("999.99"))
-                .stock(10)
-                .status(ProductStatus.ACTIVE)
+                .stock(stock)
+                .status(status)
                 .build();
+    }
+
+    @Test
+    @DisplayName("Deve retornar true quando o estoque for reservado")
+    void shouldReturnTrueWhenStockIsReserved() {
+        Long productId = 1L;
+        Product product = productWith(productId, 10, ProductStatus.ACTIVE);
+        Product refreshed = productWith(productId, 7, ProductStatus.ACTIVE);
+
+        Mockito.when(productRepository.findById(productId))
+                .thenReturn(Optional.of(product), Optional.of(refreshed));
+        Mockito.when(productRepository.decreaseStockIfAvailable(productId, 3)).thenReturn(1);
+
+        boolean reserved = productService.reserveStock(productId, 3);
+
+        Assertions.assertTrue(reserved);
+        Assertions.assertEquals(ProductStatus.ACTIVE, refreshed.getStatus());
+        Mockito.verify(productRepository, Mockito.times(1)).decreaseStockIfAvailable(productId, 3);
+    }
+
+    @Test
+    @DisplayName("Deve retornar false quando não houver estoque suficiente")
+    void shouldReturnFalseWhenStockIsInsufficient() {
+        Long productId = 1L;
+        Product product = productWith(productId, 2, ProductStatus.ACTIVE);
 
         Mockito.when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        Mockito.when(productRepository.decreaseStockIfAvailable(productId, 5)).thenReturn(0);
 
-        productService.decreaseStock(productId, 3);
+        boolean reserved = productService.reserveStock(productId, 5);
 
-        Assertions.assertEquals(7, product.getStock());
+        Assertions.assertFalse(reserved);
         Assertions.assertEquals(ProductStatus.ACTIVE, product.getStatus());
+        Mockito.verify(productRepository, Mockito.times(1)).findById(productId);   // não relê quando não reservou
     }
 
     @Test
-    @DisplayName("Deve alterar status para INACTIVE quando estoque chegar a zero")
-    void shouldChangeStatusToInactiveWhenStockReachesZero() {
+    @DisplayName("Deve alterar status para INACTIVE quando a reserva zerar o estoque")
+    void shouldChangeStatusToInactiveWhenReservationZeroesStock() {
         Long productId = 1L;
+        Product product = productWith(productId, 5, ProductStatus.ACTIVE);
+        Product refreshed = productWith(productId, 0, ProductStatus.ACTIVE);
 
-        Product product = Product
-                .builder()
-                .id(productId)
-                .name("smartphone")
-                .price(new BigDecimal("999.99"))
-                .stock(5)
-                .status(ProductStatus.ACTIVE)
-                .build();
+        Mockito.when(productRepository.findById(productId)).thenReturn(Optional.of(product), Optional.of(refreshed));
+        Mockito.when(productRepository.decreaseStockIfAvailable(productId, 5)).thenReturn(1);
 
-        Mockito.when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+        boolean reserved = productService.reserveStock(productId, 5);
 
-        productService.decreaseStock(productId, 5);
-
-        Assertions.assertEquals(0, product.getStock());
-        Assertions.assertEquals(ProductStatus.INACTIVE, product.getStatus());
+        Assertions.assertTrue(reserved);
+        Assertions.assertEquals(ProductStatus.INACTIVE, refreshed.getStatus());
     }
 
     @Test
-    @DisplayName("Deve lancar ProductNotFoundException ao diminuir estoque de produto inexistente")
-    void shouldThrowProductNotFoundExceptionWhenDecreasingStockOfNonExistentProduct() {
+    @DisplayName("Deve lançar ProductNotFoundException ao reservar estoque de produto inexistente")
+    void shouldThrowProductNotFoundExceptionWhenReservingStockOfNonExistentProduct() {
         Long productId = 999L;
 
         Mockito.when(productRepository.findById(productId)).thenReturn(Optional.empty());
 
-        Assertions.assertThrows(ProductNotFoundException.class, () -> productService.decreaseStock(productId, 5));
+        Assertions.assertThrows(ProductNotFoundException.class, () -> productService.reserveStock(productId, 5));
+        Mockito.verify(productRepository, Mockito.never())
+                .decreaseStockIfAvailable(Mockito.anyLong(), Mockito.anyInt());
     }
 
     @Test
-    @DisplayName("Deve lancar BusinessRuleException ao diminuir estoque de produto arquivado")
-    void shouldThrowBusinessRuleExceptionWhenDecreasingStockOfArchivedProduct() {
+    @DisplayName("Deve lançar BusinessRuleException ao reservar estoque de produto arquivado")
+    void shouldThrowBusinessRuleExceptionWhenReservingStockOfArchivedProduct() {
         Long productId = 1L;
+        Product archived = productWith(productId, 10, ProductStatus.ARCHIVED);
 
-        Product archivedProduct = Product
-                .builder()
-                .id(productId)
-                .name("smartphone")
-                .price(new BigDecimal("999.99"))
-                .stock(10)
-                .status(ProductStatus.ARCHIVED)
-                .build();
+        Mockito.when(productRepository.findById(productId)).thenReturn(Optional.of(archived));
 
-        Mockito.when(productRepository.findById(productId)).thenReturn(Optional.of(archivedProduct));
-
-        Assertions.assertThrows(BusinessRuleException.class, () -> productService.decreaseStock(productId, 5));
+        Assertions.assertThrows(BusinessRuleException.class, () -> productService.reserveStock(productId, 5));
+        Mockito.verify(productRepository, Mockito.never())
+                .decreaseStockIfAvailable(Mockito.anyLong(), Mockito.anyInt());
     }
 
     @Test

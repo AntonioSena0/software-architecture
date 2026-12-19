@@ -34,20 +34,10 @@ public class OrderServiceImpl implements OrderService{
 
         productManager.checkArchived(request.productId());
 
-        Integer currentStock = productManager.getStock(request.productId());
-
-        if(currentStock < request.quantity()){
-            log.warn("Falha na compra: Estoque insuficiente para o produto ID {}. Disponível: {}, Solicitado: {}",
-                    request.productId(), currentStock, request.quantity());
-            throw new InsufficientStockException(
-                    "Estoque insuficiente. Disponível: " + currentStock + ", Solicitado: " + request.quantity()
-            );
-        }
-
         BigDecimal unitPrice = productManager.getProductPrice(request.productId());
         BigDecimal totalAmount = unitPrice.multiply(BigDecimal.valueOf(request.quantity()));
 
-        Order order = repository.save(OrderMapper.toOrder(request, totalAmount, OrderStatus.CREATED));
+        Order order = repository.save(OrderMapper.toOrder(request, totalAmount, OrderStatus.PENDING));
         log.info("Pedido criado com sucesso [orderId={}]", order.getId());
 
         eventPublisher.publishEvent(new OrderCreatedEvent(

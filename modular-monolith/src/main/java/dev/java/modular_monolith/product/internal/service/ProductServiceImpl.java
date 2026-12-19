@@ -214,7 +214,7 @@ public class ProductServiceImpl implements ProductService, ProductManager {
 
     @Override
     @Transactional
-    public void decreaseStock(Long id, Integer quantity) {
+    public boolean reserveStock(Long id, Integer quantity) {
 
         log.info("Atualizando estoque para o produto ID: {} decrementando quantidade: {}", id, quantity);
 
@@ -229,15 +229,20 @@ public class ProductServiceImpl implements ProductService, ProductManager {
             throw new BusinessRuleException("Esse produto está arquivado");
         }
 
-        int newStock = product.getStock() - quantity;
-        product.setStock(Math.max(0, newStock));
+        boolean reserved = repository.decreaseStockIfAvailable(product.getId(), quantity) == 1;
 
-        if(product.getStock() == 0) {
-            product.setStatus(ProductStatus.INACTIVE);
-            log.warn("Estoque do produto ID {} chegou a zero. Status alterado para INACTIVE.", product.getId());
+        if(reserved){
+            Product updated = repository.findById(id).orElseThrow();
+            if(updated.getStock() == 0) {
+                updated.setStatus(ProductStatus.INACTIVE);
+                log.warn("Estoque do produto ID {} chegou a zero. Status alterado para INACTIVE.", id);
+            }
+
+            log.info("Estoque atualizado com sucesso. Novo estoque: {}", product.getStock());
         }
 
-        log.info("Estoque atualizado com sucesso. Novo estoque: {}", product.getStock());
+        return reserved;
+
     }
 
     @Override

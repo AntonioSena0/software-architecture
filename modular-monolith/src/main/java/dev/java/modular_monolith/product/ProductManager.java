@@ -7,6 +7,6 @@ public interface ProductManager {
     Integer getStock(Long id);
     BigDecimal getProductPrice(Long id);
     void checkArchived(Long id);
-    void decreaseStock(Long id, Integer quantity);
+    boolean reserveStock(Long id, Integer quantity);
 
 }
