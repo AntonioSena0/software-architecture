@@ -1,5 +1,7 @@
 package dev.java.load_balanced_app.infrastructure.persistence.decorator;
 
+import dev.java.load_balanced_app.application.command.PageQueryCommand;
+import dev.java.load_balanced_app.application.command.PageResultCommand;
 import dev.java.load_balanced_app.application.interfaces.ProductRepositoryPort;
 import dev.java.load_balanced_app.domain.entity.ProductModel;
 import dev.java.load_balanced_app.domain.valueobject.ProductId;
@@ -8,8 +10,6 @@ import lombok.AllArgsConstructor;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Primary;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -22,8 +22,8 @@ public class ProductRepositoryCacheDecorator implements ProductRepositoryPort {
     private final ProductRepositoryAdapter adapter;
 
     @Override
-    public Page<ProductModel> findAll(Pageable pageable) {
-        return adapter.findAll(pageable);
+    public PageResultCommand<ProductModel> findAll(PageQueryCommand query) {
+        return adapter.findAll(query);
     }
 
     @Override

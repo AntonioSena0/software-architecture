@@ -6,11 +6,13 @@ import dev.java.load_balanced_app.api.dto.response.ApiEnvelope;
 import dev.java.load_balanced_app.api.dto.response.ProductResponse;
 import dev.java.load_balanced_app.api.mapper.ProductRestMapper;
 import dev.java.load_balanced_app.api.version.ApiVersion;
+import dev.java.load_balanced_app.application.command.PageQueryCommand;
+import dev.java.load_balanced_app.application.command.PageResultCommand;
 import dev.java.load_balanced_app.application.command.UpdateProductCommand;
 import dev.java.load_balanced_app.application.features.product.*;
+import dev.java.load_balanced_app.domain.entity.ProductModel;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -32,14 +34,15 @@ public class ProductControllerImpl implements ProductController {
 
     @Override
     @GetMapping
-    public ResponseEntity<ApiEnvelope<Page<ProductResponse>>> findAll(
+    public ResponseEntity<ApiEnvelope<PageResultCommand<ProductResponse>>> findAll(
             @PageableDefault(size = 20, sort = {"id"}, direction = Sort.Direction.DESC) Pageable pageable
     ) {
+        PageResultCommand<ProductModel> result = findAllProductsUseCase.execute(toQuery(pageable));
+
         return ResponseEntity.ok(ApiEnvelope.of(
                 ApiVersion.V1,
-                findAllProductsUseCase.execute(pageable)
-                    .map(ProductRestMapper::toProductResponse))
-        );
+                result.map(ProductRestMapper::toProductResponse)
+        ));
     }
 
     @Override
@@ -90,6 +93,15 @@ public class ProductControllerImpl implements ProductController {
     public ResponseEntity<Void> desarchive(@PathVariable Long id) {
         desarchiveProductUseCase.execute(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private PageQueryCommand toQuery(Pageable pageable) {
+        Sort.Order order = pageable.getSort().stream().findFirst().orElse(null);
+        return new PageQueryCommand(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                order == null ? null : order.getProperty(),
+                order == null || order.isAscending());
     }
 
 }
