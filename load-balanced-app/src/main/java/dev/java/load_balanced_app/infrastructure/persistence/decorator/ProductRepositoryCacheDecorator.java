@@ -5,7 +5,7 @@ import dev.java.load_balanced_app.domain.entity.ProductModel;
 import dev.java.load_balanced_app.domain.valueobject.ProductId;
 import dev.java.load_balanced_app.infrastructure.persistence.adapter.ProductRepositoryAdapter;
 import lombok.AllArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.Page;
@@ -33,19 +33,17 @@ public class ProductRepositoryCacheDecorator implements ProductRepositoryPort {
     }
 
     @Override
-    @CacheEvict(value = "products", allEntries = true)
     public boolean existsByName(String name) {
         return adapter.existsByName(name);
     }
 
     @Override
-    @CacheEvict(value = "products", allEntries = true)
     public boolean existsByNameAndIdNot(String name, ProductId id) {
         return adapter.existsByNameAndIdNot(name, id);
     }
 
     @Override
-    @CacheEvict(value = "products", allEntries = true)
+    @CachePut(value = "products", key = "#result.id")
     public ProductModel save(ProductModel productModel) {
         return adapter.save(productModel);
     }
