@@ -1,6 +1,7 @@
 package dev.java.load_balanced_app.domain.entity;
 
 import dev.java.load_balanced_app.domain.enums.ProductStatus;
+import dev.java.load_balanced_app.domain.exception.BusinessRuleException;
 import dev.java.load_balanced_app.domain.valueobject.Name;
 import dev.java.load_balanced_app.domain.valueobject.Price;
 import dev.java.load_balanced_app.domain.valueobject.ProductId;
@@ -23,7 +24,7 @@ public class ProductModel {
     public ProductModel(ProductId id, Name name, String description, Price price, Stock stock, ProductStatus status, LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.name = name;
-        this.description =  (description == null || description.isEmpty()) ? "Não possui descrição" : description;;
+        this.description =  normalizeDescription(description);
         this.price = price;
         this.stock = stock;
         this.status = status;
@@ -34,7 +35,6 @@ public class ProductModel {
     public static ProductModel createNew(String name, String description, BigDecimal price, Integer stock) {
 
         Stock stockObj = new Stock(stock);
-        ProductStatus initialStatus = (stockObj.value() <= 0) ? ProductStatus.INACTIVE : ProductStatus.ACTIVE;
 
         return new ProductModel(
                 null,
@@ -42,36 +42,47 @@ public class ProductModel {
                 description,
                 new Price(price),
                 stockObj,
-                initialStatus,
+                statusFor(stockObj),
                 LocalDateTime.now(),
                 LocalDateTime.now()
         );
 
     }
 
+    public void ensureEditable() {
+        if (status == ProductStatus.ARCHIVED) {
+            throw new BusinessRuleException("Esse produto está arquivado");
+        }
+    }
+
     public void updateDetails(Name name, String description, Price price, Stock stock) {
 
-        ProductStatus status = (stock.value() <= 0) ? ProductStatus.INACTIVE : ProductStatus.ACTIVE;
+        ensureEditable();
 
         this.name = name;
-        this.description = description;
+        this.description = normalizeDescription(description);
         this.price = price;
         this.stock = stock;
-        this.status = status;
+        this.status = statusFor(stock);
         this.updatedAt = LocalDateTime.now();
 
     }
 
     public void archive(){
+        if (this.getStatus() == ProductStatus.ARCHIVED) {
+            throw new BusinessRuleException("O produto já está arquivado");
+        }
+
         this.status = ProductStatus.ARCHIVED;
+        this.updatedAt = LocalDateTime.now();
     }
 
-    public void desarchive(Stock stock){
-        if(stock.value() <= 0){
-            this.status = ProductStatus.INACTIVE;
-        } else {
-            this.status = ProductStatus.ACTIVE;
+    public void desarchive(){
+        if (this.getStatus() == ProductStatus.ACTIVE || this.getStatus() == ProductStatus.INACTIVE) {
+            throw new BusinessRuleException("O produto já está desarquivado");
         }
+        this.status = statusFor(this.stock);
+        this.updatedAt = LocalDateTime.now();
     }
 
     public ProductId getId() {
@@ -104,6 +115,18 @@ public class ProductModel {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    private static ProductStatus statusFor(Stock stock) {
+        if(stock.value() <= 0){
+            return ProductStatus.INACTIVE;
+        } else {
+            return ProductStatus.ACTIVE;
+        }
+    }
+
+    private static String normalizeDescription(String description) {
+        return (description == null || description.isBlank()) ? "Não possui descrição" : description;
     }
 
 }

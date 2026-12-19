@@ -3,8 +3,6 @@ package dev.java.load_balanced_app.application.features.product;
 import dev.java.load_balanced_app.application.command.UpdateProductCommand;
 import dev.java.load_balanced_app.application.interfaces.ProductRepositoryPort;
 import dev.java.load_balanced_app.domain.entity.ProductModel;
-import dev.java.load_balanced_app.domain.enums.ProductStatus;
-import dev.java.load_balanced_app.domain.exception.BusinessRuleException;
 import dev.java.load_balanced_app.domain.exception.ProductAlreadyExistsException;
 import dev.java.load_balanced_app.domain.exception.ProductNotFoundException;
 import dev.java.load_balanced_app.domain.valueobject.Name;
@@ -28,12 +26,10 @@ public class UpdateProductUseCaseImpl implements UpdateProductUseCase{
         ProductModel product = productRepositoryPort.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException("Produto não encontrado"));
 
-        if(product.getStatus() == ProductStatus.ARCHIVED) {
-            throw new BusinessRuleException("Esse produto está arquivado");
-        }
+        product.ensureEditable();
 
         if (productCommand.name() != null && !productCommand.name().isBlank()) {
-            if (productRepositoryPort.existsByNameAndIdNot(productCommand.name().trim().toLowerCase().replaceAll("\\s+", " "), productId)) {
+            if (productRepositoryPort.existsByNameAndIdNot(new Name(productCommand.name()).value(), productId)) {
                 throw new ProductAlreadyExistsException("Já existe outro produto com este nome");
             }
         }
